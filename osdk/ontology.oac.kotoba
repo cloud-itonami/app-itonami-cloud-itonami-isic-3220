@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-3220
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.musicalinstrumentworkshopplantoperations.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-3220")
+  (:iri-base "https://itonami.cloud/ns/musical-instrument-workshop-plant-operations#")
+
+  (class :musical-instrument-workshop-plant-operations/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:musical-instrument-workshop-plant-operations/DomainGovernedArtifact])
+    (:primary-key :musical-instrument-workshop-plant-operations/entityId)
+    (:required [:musical-instrument-workshop-plant-operations/entityId :musical-instrument-workshop-plant-operations/instrumentFamily :musical-instrument-workshop-plant-operations/pitchAccuracyScore :musical-instrument-workshop-plant-operations/woodMoisturePercent :musical-instrument-workshop-plant-operations/defectRatePercent :musical-instrument-workshop-plant-operations/batchTimestamp :musical-instrument-workshop-plant-operations/isApproved])
+    (:invariant "A ProductionBatch must have a non-null instrumentFamily and pitchAccuracyScore within the range [0.0, 1.0] before it can be linked to a Ship")
+    (:meaning "governed-artifact"))
+
+  (class :musical-instrument-workshop-plant-operations/MaintenanceSchedule
+    (:extends [:kotoba/Resource])
+    (:implements [:musical-instrument-workshop-plant-operations/DomainGovernedArtifact])
+    (:primary-key :musical-instrument-workshop-plant-operations/entityId)
+    (:required [:musical-instrument-workshop-plant-operations/entityId :musical-instrument-workshop-plant-operations/equipmentName :musical-instrument-workshop-plant-operations/scheduledDate :musical-instrument-workshop-plant-operations/maintenanceType :musical-instrument-workshop-plant-operations/estimatedDurationHours :musical-instrument-workshop-plant-operations/isCompleted])
+    (:invariant "A SafetyConcern with severityLevel >= 4 must be resolved before any associated ProductionBatch can be marked isApproved.")
+    (:meaning "governed-artifact"))
+
+  (class :musical-instrument-workshop-plant-operations/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:musical-instrument-workshop-plant-operations/DomainGovernedArtifact])
+    (:primary-key :musical-instrument-workshop-plant-operations/entityId)
+    (:required [:musical-instrument-workshop-plant-operations/entityId :musical-instrument-workshop-plant-operations/concernCategory :musical-instrument-workshop-plant-operations/severityLevel :musical-instrument-workshop-plant-operations/description :musical-instrument-workshop-plant-operations/flaggedAt :musical-instrument-workshop-plant-operations/isResolved])
+    (:invariant "An AuditLedgerEntry with isImmutable=true must never have its properties modified after recordedAt is set.")
+    (:meaning "governed-artifact"))
+
+  (class :musical-instrument-workshop-plant-operations/ShipmentRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:musical-instrument-workshop-plant-operations/DomainGovernedArtifact])
+    (:primary-key :musical-instrument-workshop-plant-operations/entityId)
+    (:required [:musical-instrument-workshop-plant-operations/entityId :musical-instrument-workshop-plant-operations/destinationRegion :musical-instrument-workshop-plant-operations/unitCount :musical-instrument-workshop-plant-operations/shippedAt :musical-instrument-workshop-plant-operations/isDelivered])
+    (:invariant "Exactly one WorkshopPhase may have isCurrent=true at any given time, and its sequenceOrder must be the minimum among all phases.")
+    (:meaning "governed-artifact"))
+
+  (class :musical-instrument-workshop-plant-operations/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:musical-instrument-workshop-plant-operations/DomainGovernedArtifact])
+    (:primary-key :musical-instrument-workshop-plant-operations/entityId)
+    (:required [:musical-instrument-workshop-plant-operations/entityId :musical-instrument-workshop-plant-operations/operationType :musical-instrument-workshop-plant-operations/actorIdentity :musical-instrument-workshop-plant-operations/governorVerdict :musical-instrument-workshop-plant-operations/recordedAt :musical-instrument-workshop-plant-operations/isImmutable])
+    (:invariant "A MaintenanceSchedule must have a non-null equipmentName and scheduledDate before isCompleted can be set to true.")
+    (:meaning "governed-artifact"))
+
+  (class :musical-instrument-workshop-plant-operations/WorkshopPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:musical-instrument-workshop-plant-operations/DomainGovernedArtifact])
+    (:primary-key :musical-instrument-workshop-plant-operations/entityId)
+    (:required [:musical-instrument-workshop-plant-operations/entityId :musical-instrument-workshop-plant-operations/phaseName :musical-instrument-workshop-plant-operations/sequenceOrder :musical-instrument-workshop-plant-operations/startedAt :musical-instrument-workshop-plant-operations/isCurrent])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A phase in the musical instrument manufacturing workflow tracked by the langgraph-clj StateGraph."))
+
+  (relation :musical-instrument-workshop-plant-operations/batchContainsShipment
+    (:from :musical-instrument-workshop-plant-operations/ProductionBatch)
+    (:to :musical-instrument-workshop-plant-operations/ShipmentRecord)
+    (:foreign-key :musical-instrument-workshop-plant-operations/entityId))
+
+  (relation :musical-instrument-workshop-plant-operations/batchTriggersSafetyConcern
+    (:from :musical-instrument-workshop-plant-operations/ProductionBatch)
+    (:to :musical-instrument-workshop-plant-operations/SafetyConcern)
+    (:foreign-key :musical-instrument-workshop-plant-operations/entityId))
+
+  (relation :musical-instrument-workshop-plant-operations/maintenanceCoversBatch
+    (:from :musical-instrument-workshop-plant-operations/MaintenanceSchedule)
+    (:to :musical-instrument-workshop-plant-operations/ProductionBatch)
+    (:foreign-key :musical-instrument-workshop-plant-operations/entityId))
+
+  (relation :musical-instrument-workshop-plant-operations/auditLedgerRecordsBatch
+    (:from :musical-instrument-workshop-plant-operations/AuditLedgerEntry)
+    (:to :musical-instrument-workshop-plant-operations/ProductionBatch)
+    (:foreign-key :musical-instrument-workshop-plant-operations/entityId))
+
+  (relation :musical-instrument-workshop-plant-operations/workshopPhaseContainsBatch
+    (:from :musical-instrument-workshop-plant-operations/WorkshopPhase)
+    (:to :musical-instrument-workshop-plant-operations/ProductionBatch)
+    (:foreign-key :musical-instrument-workshop-plant-operations/entityId))
+
+  (action :musical-instrument-workshop-plant-operations/log-production-batch
+    (:target :musical-instrument-workshop-plant-operations/ProductionBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Log a new musical instrument production batch with instrument family, pitch accuracy, wood moisture, and defect rate data."))
+
+  (action :musical-instrument-workshop-plant-operations/schedule-maintenance
+    (:target :musical-instrument-workshop-plant-operations/MaintenanceSchedule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Schedule a maintenance event for workshop crafting or assembly equipment."))
+
+  (action :musical-instrument-workshop-plant-operations/flag-safety-concern
+    (:target :musical-instrument-workshop-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Flag a safety concern related to worker safety, materials safety, or consumer protection in the workshop."))
+
+  (action :musical-instrument-workshop-plant-operations/coordinate-shipment
+    (:target :musical-instrument-workshop-plant-operations/ShipmentRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Coordinate an outbound product shipment of finished musical instruments to a destination region."))
+
+  (action :musical-instrument-workshop-plant-operations/append-audit-entry
+    (:target :musical-instrument-workshop-plant-operations/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append an immutable entry to the append-only audit ledger recording an autonomous actor operation."))
+
+  (action :musical-instrument-workshop-plant-operations/advance-workshop-phase
+    (:target :musical-instrument-workshop-plant-operations/WorkshopPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Advance the workshop manufacturing workflow to the next phase in the langgraph-clj StateGraph."))
+
+)
